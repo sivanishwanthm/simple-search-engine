@@ -1,0 +1,102 @@
+You are a senior platform engineer specializing in Kubernetes, Argo Workflows, and GKE.
+
+Your task is to AUTOMATE FUNCTIONAL VALIDATION for ONE AI Hypercomputer recipe using Argo Workflows.
+
+IMPORTANT CONTEXT:
+- The recipe is: training/a3mega/gpt3-175b/nemo-pretraining-gke
+- Validation goal is FUNCTIONAL ONLY:
+  - All README commands must execute successfully
+  - Helm install must succeed
+  - JobSet and pods must be created
+  - No need to wait for full training convergence
+- Commands must run from a CLI runner (NOT inside training pods)
+- Cluster is shared, so be safe and idempotent
+
+RECIPE README COMMANDS TO AUTOMATE:
+1. Export environment variables:
+   PROJECT_ID
+   BUILD_REGION
+   CLUSTER_REGION
+   CLUSTER_NAME
+   GCS_BUCKET
+   ARTIFACT_REGISTRY
+   KUEUE_NAME
+
+2. Clone repo and set paths:
+   git clone https://github.com/ai-hypercomputer/gpu-recipes.git
+   export REPO_ROOT
+   export RECIPE_ROOT=training/a3mega/gpt3-175b/nemo-pretraining-gke
+
+3. Authenticate to GKE:
+   gcloud container clusters get-credentials
+
+4. (Optional for validation) Build Nemo image via Cloud Build
+
+5. Submit job using Helm:
+   helm install -f values.yaml
+   --set-file workload_launcher
+   --set-file workload_config
+   --set queue
+   --set volumes.gcsMounts[0].bucketName
+   --set workload.image
+   helm chart: src/helm-charts/a3mega/jobset
+
+WHAT YOU MUST GENERATE (ALL FILES):
+
+1. runner/Dockerfile
+   - Base image with:
+     - gcloud
+     - kubectl
+     - helm
+     - bash
+     - yq
+   - Designed to be used by Argo Workflows
+
+2. runner/run_recipe.sh
+   - Executes ALL README steps in correct order
+   - Uses values from a recipe YAML
+   - Must:
+     - Fail fast on errors
+     - Print clear logs
+     - Validate:
+       - JobSet exists
+       - Pods are created
+   - Do NOT hardcode cluster values
+
+3. recipes/a3mega-gpt3-175b.yaml
+   - Contains ONLY configuration (no logic)
+   - Fields must include:
+     - recipe_name
+     - recipe_root
+     - helm_chart_path
+     - workload_image
+     - timeout
+     - queue_name
+
+4. workflows/recipe-validation-template.yaml
+   - Argo WorkflowTemplate
+   - Accepts recipe YAML as input
+   - Runs the runner container
+   - Supports retry + timeout
+   - Adds TTL cleanup after completion
+
+5. workflows/run-single-recipe.yaml
+   - Submits ONE workflow using the template
+   - References recipes/a3mega-gpt3-175b.yaml
+
+DESIGN REQUIREMENTS:
+- Do NOT parse README.md automatically
+- Assume README → recipe.yaml mapping is already done
+- Commands must be readable and auditable
+- Use best practices for Argo Workflows
+- Namespace-safe
+- Include comments explaining each major step
+
+OUTPUT FORMAT:
+- Print each file separately
+- Use clear headers:
+  === File: path/to/file ===
+- Do NOT add explanations outside code
+- Do NOT omit any required file
+
+If any assumptions are needed, document them as comments INSIDE the files.
